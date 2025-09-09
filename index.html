@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gym Management Dashboard — Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Bootstrap & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --sidebar-w: 270px;
+    }
+    body{ background:#f6f8fb; }
+    .auth-bg{
+      min-height:100vh; display:flex; align-items:center; justify-content:center;
+      background: radial-gradient(80% 120% at 20% 0%, #dbeafe 0%,#f6f8fb 60%);
+    }
+    .card-soft{ border:0; box-shadow:0 8px 24px rgba(15, 23, 42, .08); border-radius:20px; }
+    .brand-badge{
+      width:52px; height:52px; border-radius:14px; display:grid; place-items:center;
+      background:linear-gradient(135deg,#2563eb,#22d3ee); color:#fff; font-weight:700;
+    }
+    /* Layout */
+    .app{ display:flex; min-height:100vh; }
+    .sidebar{
+      width:var(--sidebar-w); background:#0f172a; color:#e2e8f0; position:sticky; top:0; height:100vh;
+    }
+    .sidebar .nav-link{
+      color:#cbd5e1; border-radius:12px; padding:.65rem .9rem; display:flex; gap:.6rem; align-items:center;
+    }
+    .sidebar .nav-link.active,.sidebar .nav-link:hover{ background:#1f2937; color:#fff; }
+    .sidebar .logo-wrap{ padding:1.2rem; border-bottom:1px solid rgba(255,255,255,.08);}
+    .content{ flex:1; min-width:0; }
+    .content .topbar{ position:sticky; top:0; z-index:2; background:#ffffffdd; backdrop-filter: blur(6px); border-bottom:1px solid #e5e7eb; }
+    .section{ display:none; }
+    .section.active{ display:block; }
+    .table > :not(caption) > * > * { vertical-align: middle; }
+    .thumbnail{ width:44px; height:44px; object-fit:cover; border-radius:10px; }
+    .avatar{ width:38px; height:38px; border-radius:50%; object-fit:cover; }
+    .chip{ display:inline-flex; align-items:center; gap:.4rem; padding:.2rem .6rem; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:.8rem; }
+    .offcanvas-lg{ width:var(--sidebar-w) !important; }
+    @media (max-width: 991.98px){
+      .sidebar{ display:none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- =============== AUTH =============== -->
+<main id="auth" class="auth-bg">
+  <div class="container" style="max-width: 420px;">
+    <div class="card card-soft p-4 p-md-5">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="brand-badge"><i class="bi bi-activity"></i></div>
+        <div>
+          <h4 class="mb-0">GymOS Demo</h4>
+          <small class="text-secondary">Owner Login</small>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Username</label>
+        <input class="form-control" id="loginUser" placeholder="admin" value="admin">
+      </div>
+      <div class="mb-2">
+        <label class="form-label">Password</label>
+        <input class="form-control" id="loginPass" placeholder="1234" type="password" value="1234">
+      </div>
+      <div class="d-flex justify-content-between align-items-center">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="rememberMe">
+          <label class="form-check-label" for="rememberMe">Remember</label>
+        </div>
+        <button class="btn btn-primary" onclick="handleLogin()">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Login
+        </button>
+      </div>
+      <div id="loginError" class="text-danger mt-3 d-none">Invalid credentials</div>
+      <div class="mt-3 small text-secondary">Demo: <span class="chip"><i class="bi bi-person-badge"></i> admin</span> / <span class="chip"><i class="bi bi-key"></i> 1234</span></div>
+    </div>
+  </div>
+</main>
+
+<!-- =============== APP LAYOUT =============== -->
+<div id="app" class="app d-none">
+
+  <!-- Sidebar (offcanvas on mobile) -->
+  <nav class="sidebar d-none d-lg-flex flex-column">
+    <div class="logo-wrap d-flex align-items-center gap-3">
+      <div class="brand-badge"><i class="bi bi-activity"></i></div>
+      <div class="fw-semibold">GymOS</div>
+    </div>
+    <div class="p-3">
+      <div class="text-uppercase small text-secondary mb-2">Menu</div>
+      <div class="nav flex-column gap-1" id="navLinks">
+        <a class="nav-link active" data-section="dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a>
+        <a class="nav-link" data-section="profile"><i class="bi bi-gear"></i> Gym Profile</a>
+        <a class="nav-link" data-section="members"><i class="bi bi-people"></i> Members</a>
+        <a class="nav-link" data-section="trainers"><i class="bi bi-person-workspace"></i> Trainers</a>
+        <a class="nav-link" data-section="plans"><i class="bi bi-bag-check"></i> Payments & Plans</a>
+        <a class="nav-link" data-section="comm"><i class="bi bi-megaphone"></i> Communication</a>
+        <a class="nav-link" data-section="qr"><i class="bi bi-qr-code-scan"></i> QR Attendance</a>
+      </div>
+    </div>
+    <div class="mt-auto p-3">
+      <button class="btn btn-outline-light w-100" onclick="logout()"><i class="bi bi-box-arrow-right me-1"></i> Logout</button>
+    </div>
+  </nav>
+
+  <!-- Offcanvas for mobile -->
+  <div class="offcanvas offcanvas-start offcanvas-lg" tabindex="-1" id="mobileNav">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title">GymOS</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div class="nav flex-column gap-1" id="navLinksMobile"></div>
+      <hr>
+      <button class="btn btn-outline-secondary w-100" onclick="logout()" data-bs-dismiss="offcanvas"><i class="bi bi-box-arrow-right me-1"></i> Logout</button>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <section class="content">
+    <!-- Topbar -->
+    <div class="topbar border-bottom">
+      <div class="container-fluid py-2 px-3 d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobileNav"><i class="bi bi-list"></i></button>
+        <div class="d-flex align-items-center gap-2">
+          <img id="topLogo" src="" class="avatar border" alt="">
+          <div>
+            <div class="fw-semibold" id="topGymName">My Gym</div>
+            <small class="text-secondary" id="topGymLocation">Location</small>
+          </div>
+        </div>
+        <div class="ms-auto d-flex align-items-center gap-2">
+          <button class="btn btn-light position-relative" onclick="pushDemoNotification()">
+            <i class="bi bi-bell"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="notifDot">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sections Container -->
+    <div class="container-fluid py-4">
+
+      <!-- DASHBOARD -->
+      <div id="section-dashboard" class="section active">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between">
+                <div>
+                  <div class="text-secondary small">Total Members</div>
+                  <div class="fs-3 fw-bold" id="statTotalMembers">0</div>
+                </div>
+                <i class="bi bi-people fs-2 text-primary"></i>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-md-3">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between">
+                <div>
+                  <div class="text-secondary small">Active</div>
+                  <div class="fs-3 fw-bold" id="statActive">0</div>
+                </div>
+                <i class="bi bi-check2-circle fs-2 text-success"></i>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-md-3">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between">
+                <div>
+                  <div class="text-secondary small">Expired</div>
+                  <div class="fs-3 fw-bold" id="statExpired">0</div>
+                </div>
+                <i class="bi bi-x-circle fs-2 text-danger"></i>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-md-3">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between">
+                <div>
+                  <div class="text-secondary small">Trainers</div>
+                  <div class="fs-3 fw-bold" id="statTrainers">0</div>
+                </div>
+                <i class="bi bi-person-workspace fs-2 text-info"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-xl-8">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Monthly Income</h6>
+                <small class="text-secondary">demo data</small>
+              </div>
+              <canvas id="incomeChart" height="110"></canvas>
+            </div>
+          </div>
+          <div class="col-12 col-xl-4">
+            <div class="card card-soft p-3">
+              <h6>Active vs Expired</h6>
+              <canvas id="statusChart" height="160"></canvas>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0">Upcoming Renewals (Next 30 days)</h6>
+                <span class="badge bg-warning-subtle text-warning" id="renewCount">0</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr><th>Member</th><th>Plan</th><th>Ends</th><th>Days Left</th><th>Status</th></tr>
+                  </thead>
+                  <tbody id="renewTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- GYM PROFILE -->
+      <div id="section-profile" class="section">
+        <div class="row g-3">
+          <div class="col-12 col-xl-5">
+            <div class="card card-soft p-3">
+              <h6>Gym Profile</h6>
+              <form id="gymForm" class="mt-2">
+                <div class="mb-2">
+                  <label class="form-label">Gym Name</label>
+                  <input class="form-control" id="gymName" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Location</label>
+                  <input class="form-control" id="gymLocation" required>
+                </div>
+                <div class="row">
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Timings</label>
+                    <input class="form-control" id="gymTimings" placeholder="6 AM - 10 PM">
+                  </div>
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Facilities</label>
+                    <input class="form-control" id="gymFacilities" placeholder="steam, cardio, weights">
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Membership Types</label>
+                  <input class="form-control" id="gymMembershipTypes" placeholder="Monthly, Quarterly, Yearly">
+                </div>
+                <div class="row">
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Logo</label>
+                    <input class="form-control" type="file" id="gymLogo" accept="image/*">
+                  </div>
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Photos</label>
+                    <input class="form-control" type="file" id="gymPhotos" multiple accept="image/*">
+                  </div>
+                </div>
+                <button class="btn btn-primary mt-2"><i class="bi bi-save me-1"></i> Save</button>
+              </form>
+            </div>
+          </div>
+          <div class="col-12 col-xl-7">
+            <div class="card card-soft p-3">
+              <h6>Preview</h6>
+              <div class="d-flex align-items-center gap-3 my-2">
+                <img id="gymLogoPreview" class="avatar border" src="" alt="">
+                <div>
+                  <div class="fw-semibold" id="gymNamePreview">—</div>
+                  <small class="text-secondary" id="gymLocationPreview">—</small>
+                  <div class="small text-secondary" id="gymTimingsPreview">—</div>
+                  <div class="mt-1">
+                    <span class="chip" id="facilitiesChip">Facilities: —</span>
+                  </div>
+                </div>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mt-2" id="gymPhotosPreview"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MEMBERS -->
+      <div id="section-members" class="section">
+        <div class="row g-3">
+          <div class="col-12 col-xl-4">
+            <div class="card card-soft p-3">
+              <h6>Add / Update Member</h6>
+              <form id="memberForm" class="mt-2">
+                <input type="hidden" id="memberId">
+                <div class="mb-2">
+                  <label class="form-label">Name</label>
+                  <input class="form-control" id="mName" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Plan</label>
+                  <select class="form-select" id="mPlan" required></select>
+                </div>
+                <div class="row">
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Start</label>
+                    <input class="form-control" type="date" id="mStart" required>
+                  </div>
+                  <div class="col-6 mb-2">
+                    <label class="form-label">End</label>
+                    <input class="form-control" type="date" id="mEnd" required>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Payment</label>
+                    <select class="form-select" id="mPaid">
+                      <option value="paid">Paid</option>
+                      <option value="unpaid">Unpaid</option>
+                    </select>
+                  </div>
+                  <div class="col-6 mb-2">
+                    <label class="form-label">Trainer</label>
+                    <select class="form-select" id="mTrainer"></select>
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Photo (optional)</label>
+                  <input class="form-control" type="file" id="mPhoto" accept="image/*">
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Save Member</button>
+                  <button class="btn btn-outline-secondary" type="button" onclick="resetMemberForm()">Clear</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card card-soft p-3 mt-3">
+              <h6>Quick Attendance</h6>
+              <div class="input-group">
+                <input class="form-control" id="attnName" placeholder="Member name">
+                <button class="btn btn-success" onclick="markAttendance()">Check-in</button>
+              </div>
+              <div class="small text-secondary mt-2">Demo: stores last check-in per member</div>
+              <ul class="list-group mt-2" id="attnList"></ul>
+            </div>
+          </div>
+
+          <div class="col-12 col-xl-8">
+            <div class="card card-soft p-3">
+              <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <h6 class="mb-0">Members</h6>
+                <div class="d-flex gap-2">
+                  <input class="form-control" id="memberSearch" placeholder="Search name…" oninput="renderMembers()">
+                  <div class="form-check form-switch ms-2">
+                    <input class="form-check-input" type="checkbox" id="showExpired" onchange="renderMembers()">
+                    <label class="form-check-label" for="showExpired">Show expired</label>
+                  </div>
+                </div>
+              </div>
+              <div class="table-responsive mt-2">
+                <table class="table table-hover mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Member</th><th>Plan</th><th>Dates</th><th>Payment</th><th>Trainer</th><th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="memberTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- TRAINERS -->
+      <div id="section-trainers" class="section">
+        <div class="row g-3">
+          <div class="col-12 col-xl-4">
+            <div class="card card-soft p-3">
+              <h6>Add Trainer</h6>
+              <form id="trainerForm" class="mt-2">
+                <input type="hidden" id="tId">
+                <div class="mb-2">
+                  <label class="form-label">Name</label>
+                  <input class="form-control" id="tName" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Specialization</label>
+                  <input class="form-control" id="tSpec" placeholder="Strength, Yoga, etc" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Photo</label>
+                  <input class="form-control" type="file" id="tPhoto" accept="image/*">
+                </div>
+                <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Save Trainer</button>
+              </form>
+            </div>
+            <div class="card card-soft p-3 mt-3">
+              <h6>Trainer Schedule (demo)</h6>
+              <form id="schedForm" class="row g-2">
+                <div class="col-12">
+                  <select class="form-select" id="schedTrainer"></select>
+                </div>
+                <div class="col-6">
+                  <input class="form-control" type="date" id="schedDate">
+                </div>
+                <div class="col-6">
+                  <input class="form-control" type="time" id="schedTime">
+                </div>
+                <div class="col-12">
+                  <input class="form-control" id="schedNote" placeholder="Note">
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-outline-primary w-100" onclick="addSchedule(event)"><i class="bi bi-plus-circle me-1"></i> Add Slot</button>
+                </div>
+              </form>
+              <ul class="list-group mt-2" id="schedList"></ul>
+            </div>
+          </div>
+
+          <div class="col-12 col-xl-8">
+            <div class="card card-soft p-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Trainers</h6>
+              </div>
+              <div class="table-responsive mt-2">
+                <table class="table table-hover mb-0">
+                  <thead class="table-light">
+                    <tr><th>Trainer</th><th>Specialization</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody id="trainerTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card card-soft p-3 mt-3">
+              <h6>Plans (Workout & Diet) Upload</h6>
+              <form id="plansUploadForm" class="row g-2">
+                <div class="col-12 col-md-4">
+                  <select class="form-select" id="planType">
+                    <option value="workout">Workout Plan</option>
+                    <option value="diet">Diet Plan</option>
+                  </select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <select class="form-select" id="planMember"></select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <input class="form-control" type="file" id="planFile" accept=".pdf,.jpg,.jpeg,.png">
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-outline-primary" onclick="uploadPlan(event)"><i class="bi bi-upload me-1"></i> Upload</button>
+                </div>
+              </form>
+              <div class="table-responsive mt-2">
+                <table class="table table-hover mb-0">
+                  <thead class="table-light"><tr><th>Type</th><th>Member</th><th>File</th><th>Actions</th></tr></thead>
+                  <tbody id="planFilesTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- PAYMENTS & PLANS -->
+      <div id="section-plans" class="section">
+        <div class="row g-3">
+          <div class="col-12 col-xl-4">
+            <div class="card card-soft p-3">
+              <h6>Create Membership Plan</h6>
+              <form id="planForm" class="mt-2">
+                <input type="hidden" id="pId">
+                <div class="mb-2">
+                  <label class="form-label">Name</label>
+                  <input class="form-control" id="pName" placeholder="Monthly" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Price (₹)</label>
+                  <input class="form-control" type="number" id="pPrice" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Duration (days)</label>
+                  <input class="form-control" type="number" id="pDays" placeholder="30" required>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Facilities</label>
+                  <input class="form-control" id="pFacilities" placeholder="steam, cardio">
+                </div>
+                <button class="btn btn-primary"><i class="bi bi-save me-1"></i> Save Plan</button>
+              </form>
+            </div>
+            <div class="card card-soft p-3 mt-3">
+              <h6>Add Payment</h6>
+              <form id="paymentForm" class="mt-2">
+                <div class="mb-2">
+                  <label class="form-label">Member</label>
+                  <select class="form-select" id="payMember" required></select>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Plan</label>
+                  <select class="form-select" id="payPlan" required></select>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Date</label>
+                  <input class="form-control" type="date" id="payDate" required>
+                </div>
+                <button class="btn btn-success"><i class="bi bi-cash-coin me-1"></i> Record Payment</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-xl-8">
+            <div class="card card-soft p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center">
+                <h6 class="mb-0">Plans</h6>
+              </div>
+              <div class="table-responsive mt-2">
+                <table class="table table-hover mb-0">
+                  <thead class="table-light"><tr><th>Plan</th><th>Price</th><th>Duration</th><th>Facilities</th><th>Actions</th></tr></thead>
+                  <tbody id="plansTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card card-soft p-3 mt-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Payment History</h6>
+                <span class="badge bg-danger-subtle text-danger" id="pendingDues">Pending: 0</span>
+              </div>
+              <div class="table-responsive mt-2">
+                <table class="table table-hover mb-0">
+                  <thead class="table-light"><tr><th>Date</th><th>Member</th><th>Plan</th><th>Amount</th></tr></thead>
+                  <tbody id="paymentsTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- COMMUNICATION -->
+      <div id="section-comm" class="section">
+        <div class="row g-3">
+          <div class="col-12 col-xl-6">
+            <div class="card card-soft p-3">
+              <h6>Bulk SMS (demo)</h6>
+              <form id="smsForm" class="row g-2">
+                <div class="col-12">
+                  <select class="form-select" id="smsAudience">
+                    <option value="all">All Members</option>
+                    <option value="expiring">Expiring in 7 days</option>
+                    <option value="unpaid">Unpaid</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <textarea class="form-control" id="smsText" rows="3" placeholder="Message…"></textarea>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-primary" onclick="sendSMS(event)"><i class="bi bi-send me-1"></i> Send (Mock)</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12 col-xl-6">
+            <div class="card card-soft p-3">
+              <h6>Bulk Email (demo)</h6>
+              <form id="emailForm" class="row g-2">
+                <div class="col-12">
+                  <input class="form-control" id="emailSubject" placeholder="Subject">
+                </div>
+                <div class="col-12">
+                  <textarea class="form-control" id="emailBody" rows="3" placeholder="Body…"></textarea>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-primary" onclick="sendEmail(event)"><i class="bi bi-envelope-paper me-1"></i> Send (Mock)</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <div class="card card-soft p-3">
+              <h6>Notifications</h6>
+              <ul class="list-group" id="notifList"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QR ATTENDANCE (DEMO PAGE) -->
+      <div id="section-qr" class="section">
+        <div class="card card-soft p-4 text-center">
+          <h5>QR Attendance — Demo</h5>
+          <p class="text-secondary">Ye page demo ke liye hai. Live system me yahan “QR Scan” button se camera open hoga aur QR data (memberId+timestamp) mark hoga.</p>
+          <div class="d-flex justify-content-center my-3">
+            <div class="p-4 border rounded-4">
+              <i class="bi bi-qr-code fs-1"></i>
+              <div class="small text-secondary mt-2">Static preview</div>
+            </div>
+          </div>
+          <div class="input-group mt-3" style="max-width: 520px; margin: 0 auto;">
+            <input class="form-control" id="qrManual" placeholder="Enter Member Name for demo check-in">
+            <button class="btn btn-success" onclick="qrDemoCheckIn()"><i class="bi bi-check2-circle me-1"></i> Mark</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+
+<!-- =============== SCRIPTS =============== -->
+<script>
+/* -------------------- Storage Helpers -------------------- */
+const DB = {
+  read: (k, fallback) => JSON.parse(localStorage.getItem(k) || JSON.stringify(fallback)),
+  write: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  uid: () => Math.random().toString(36).slice(2, 9)
+};
+
+// Default seed for nicer demo
+(function seed(){
+  if(!localStorage.getItem('seeded')){
+    const plans=[{id:DB.uid(),name:'Monthly',price:1000,days:30,facilities:'cardio, weights'},
+                 {id:DB.uid(),name:'Quarterly',price:2500,days:90,facilities:'cardio, steam'},
+                 {id:DB.uid(),name:'Yearly',price:9000,days:365,facilities:'all access'}];
+    const trainers=[{id:DB.uid(),name:'Rahul Verma',spec:'Strength',photo:''},
+                    {id:DB.uid(),name:'Priya Shah',spec:'Yoga',photo:''}];
+    const today = new Date();
+    const plusDays=(d)=>new Date(today.getTime()+d*86400000).toISOString().slice(0,10);
+    const members=[{id:DB.uid(),name:'Aman Gupta',planId:plans[0].id,start:plusDays(-20),end:plusDays(10),paid:'paid',trainerId:trainers[0].id,photo:''},
+                   {id:DB.uid(),name:'Neha Singh',planId:plans[2].id,start:plusDays(-200),end:plusDays(150),paid:'paid',trainerId:trainers[1].id,photo:''},
+                   {id:DB.uid(),name:'Ravi Kumar',planId:plans[0].id,start:plusDays(-60),end:plusDays(-2),paid:'unpaid',trainerId:'',photo:''}];
+    const payments=[{id:DB.uid(),date:plusDays(-15),memberId:members[0].id,planId:plans[0].id,amount:1000},
+                    {id:DB.uid(),date:plusDays(-200),memberId:members[1].id,planId:plans[2].id,amount:9000}];
+    DB.write('plans', plans);
+    DB.write('trainers', trainers);
+    DB.write('members', members);
+    DB.write('payments', payments);
+    DB.write('attendance', []);
+    DB.write('sched', []);
+    DB.write('files', []);
+    DB.write('notifs', [{id:DB.uid(),text:'Welcome to GymOS demo',time:new Date().toLocaleString()}]);
+    DB.write('gymProfile', {name:'Flex & Fit', location:'Solan, HP', timings:'6 AM - 10 PM', facilities:'steam, cardio, weights', types:'Monthly, Quarterly, Yearly', logo:'', photos:[]});
+    localStorage.setItem('seeded','1');
+  }
+})();
+
+/* -------------------- Auth -------------------- */
+function handleLogin(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value.trim();
+  if(u==='admin' && p==='1234'){
+    document.getElementById('auth').classList.add('d-none');
+    document.getElementById('app').classList.remove('d-none');
+    initApp();
+  } else {
+    document.getElementById('loginError').classList.remove('d-none');
+  }
+}
+function logout(){
+  document.getElementById('app').classList.add('d-none');
+  document.getElementById('auth').classList.remove('d-none');
+}
+
+/* -------------------- Navigation -------------------- */
+function setActive(section){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('section-'+section).classList.add('active');
+  document.querySelectorAll('.sidebar .nav-link').forEach(a=>{
+    a.classList.toggle('active', a.dataset.section===section);
+  });
+}
+function cloneNavToMobile(){
+  const src = document.getElementById('navLinks');
+  const dst = document.getElementById('navLinksMobile');
+  dst.innerHTML = src.innerHTML;
+  dst.querySelectorAll('.nav-link').forEach(a=>{
+    a.addEventListener('click', (e)=>{
+      setActive(a.dataset.section);
+      const oc = bootstrap.Offcanvas.getInstance(document.getElementById('mobileNav'));
+      if(oc) oc.hide();
+    });
+  });
+}
+document.addEventListener('click', (e)=>{
+  const link=e.target.closest('.nav-link');
+  if(link && link.dataset.section){ e.preventDefault(); setActive(link.dataset.section); }
+});
+
+/* -------------------- Profile -------------------- */
+function toDataURL(file){ return new Promise((res)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(file); }); }
+async function saveGymProfile(e){
+  e.preventDefault();
+  const p=DB.read('gymProfile',{});
+  p.name=document.getElementById('gymName').value.trim();
+  p.location=document.getElementById('gymLocation').value.trim();
+  p.timings=document.getElementById('gymTimings').value.trim();
+  p.facilities=document.getElementById('gymFacilities').value.trim();
+  p.types=document.getElementById('gymMembershipTypes').value.trim();
+  const logoFile=document.getElementById('gymLogo').files[0];
+  if(logoFile) p.logo=await toDataURL(logoFile);
+  const photosInput=[...document.getElementById('gymPhotos').files];
+  if(photosInput.length){ const arr=[]; for(const f of photosInput){ arr.push(await toDataURL(f)); } p.photos=arr; }
+  DB.write('gymProfile',p);
+  renderGymProfile();
+  toast('Gym profile saved');
+}
+function renderGymProfile(){
+  const p=DB.read('gymProfile',{});
+  document.getElementById('gymName').value=p.name||'';
+  document.getElementById('gymLocation').value=p.location||'';
+  document.getElementById('gymTimings').value=p.timings||'';
+  document.getElementById('gymFacilities').value=p.facilities||'';
+  document.getElementById('gymMembershipTypes').value=p.types||'';
+  document.getElementById('gymLogoPreview').src=p.logo||'';
+  document.getElementById('topLogo').src=p.logo||'';
+  document.getElementById('gymNamePreview').textContent=p.name||'—';
+  document.getElementById('gymLocationPreview').textContent=p.location||'—';
+  document.getElementById('gymTimingsPreview').textContent=p.timings?('⏰ '+p.timings):'—';
+  document.getElementById('facilitiesChip').textContent='Facilities: '+(p.facilities||'—');
+  document.getElementById('topGymName').textContent=p.name||'My Gym';
+  document.getElementById('topGymLocation').textContent=p.location||'Location';
+  const wrap=document.getElementById('gymPhotosPreview'); wrap.innerHTML='';
+  (p.photos||[]).forEach(src=>{
+    const img=document.createElement('img'); img.src=src; img.className='thumbnail border'; wrap.appendChild(img);
+  });
+}
+
+/* -------------------- Plans & Payments -------------------- */
+function planById(id){ return DB.read('plans',[]).find(p=>p.id===id); }
+function trainerById(id){ return DB.read('trainers',[]).find(t=>t.id===id); }
+function memberById(id){ return DB.read('members',[]).find(m=>m.id===id); }
+
+function savePlan(e){
+  e.preventDefault();
+  const id=document.getElementById('pId').value || DB.uid();
+  const obj={ id,
+    name:document.getElementById('pName').value.trim(),
+    price:+document.getElementById('pPrice').value||0,
+    days:+document.getElementById('pDays').value||30,
+    facilities:document.getElementById('pFacilities').value.trim()
+  };
+  const list=DB.read('plans',[]);
+  const idx=list.findIndex(x=>x.id===id);
+  if(idx>-1) list[idx]=obj; else list.push(obj);
+  DB.write('plans',list);
+  document.getElementById('planForm').reset();
+  renderPlans();
+  fillPlansSelects();
+  toast('Plan saved');
+}
+function editPlan(id){
+  const p=planById(id);
+  if(!p) return;
+  document.getElementById('pId').value=p.id;
+  document.getElementById('pName').value=p.name;
+  document.getElementById('pPrice').value=p.price;
+  document.getElementById('pDays').value=p.days;
+  document.getElementById('pFacilities').value=p.facilities;
+}
+function deletePlan(id){
+  const list=DB.read('plans',[]).filter(p=>p.id!==id);
+  DB.write('plans',list); renderPlans(); fillPlansSelects();
+}
+function renderPlans(){
+  const tbody=document.getElementById('plansTable'); tbody.innerHTML='';
+  DB.read('plans',[]).forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${p.name}</td><td>₹${p.price}</td><td>${p.days} days</td><td>${p.facilities||'-'}</td>
+      <td><button class="btn btn-sm btn-outline-primary me-1" onclick="editPlan('${p.id}')"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deletePlan('${p.id}')"><i class="bi bi-trash"></i></button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+function recordPayment(e){
+  e.preventDefault();
+  const memberId=document.getElementById('payMember').value;
+  const planId=document.getElementById('payPlan').value;
+  const plan=planById(planId);
+  const date=document.getElementById('payDate').value;
+  if(!memberId || !planId || !date) return;
+  const payments=DB.read('payments',[]);
+  payments.push({id:DB.uid(), memberId, planId, amount:plan.price, date});
+  DB.write('payments',payments);
+  // mark member paid
+  const members=DB.read('members',[]);
+  const idx=members.findIndex(m=>m.id===memberId);
+  if(idx>-1){ members[idx].paid='paid'; DB.write('members',members); }
+  renderPayments(); renderMembers(); renderDashboard();
+  toast('Payment recorded');
+}
+function renderPayments(){
+  const tbody=document.getElementById('paymentsTable'); tbody.innerHTML='';
+  const payments=DB.read('payments',[]).sort((a,b)=>a.date<b.date?1:-1);
+  payments.forEach(p=>{
+    const m=memberById(p.memberId), pl=planById(p.planId);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${p.date}</td><td>${m?.name||'-'}</td><td>${pl?.name||'-'}</td><td>₹${p.amount}</td>`;
+    tbody.appendChild(tr);
+  });
+  // Pending dues = unpaid members
+  const pending=DB.read('members',[]).filter(m=>m.paid!=='paid').length;
+  document.getElementById('pendingDues').textContent='Pending: '+pending;
+}
+function fillPlansSelects(){
+  const select=document.getElementById('mPlan'); select.innerHTML='';
+  DB.read('plans',[]).forEach(p=>{
+    const opt=document.createElement('option'); opt.value=p.id; opt.textContent=`${p.name} (₹${p.price})`; select.appendChild(opt);
+  });
+  const payPlan=document.getElementById('payPlan'); payPlan.innerHTML=select.innerHTML;
+}
+
+/* -------------------- Members -------------------- */
+async function saveMember(e){
+  e.preventDefault();
+  const id=document.getElementById('memberId').value || DB.uid();
+  let photo='';
+  const file=document.getElementById('mPhoto').files[0];
+  if(file) photo=await toDataURL(file);
+  const obj={
+    id,
+    name:document.getElementById('mName').value.trim(),
+    planId:document.getElementById('mPlan').value,
+    start:document.getElementById('mStart').value,
+    end:document.getElementById('mEnd').value,
+    paid:document.getElementById('mPaid').value,
+    trainerId:document.getElementById('mTrainer').value || '',
+    photo
+  };
+  const list=DB.read('members',[]);
+  const idx=list.findIndex(x=>x.id===id);
+  if(idx>-1) list[idx]=obj; else list.push(obj);
+  DB.write('members',list);
+  document.getElementById('memberForm').reset();
+  renderMembers(); renderDashboard(); fillMemberSelects(); toast('Member saved');
+}
+function resetMemberForm(){ document.getElementById('memberForm').reset(); document.getElementById('memberId').value=''; }
+function editMember(id){
+  const m=memberById(id); if(!m) return;
+  document.getElementById('memberId').value=m.id;
+  document.getElementById('mName').value=m.name;
+  document.getElementById('mPlan').value=m.planId;
+  document.getElementById('mStart').value=m.start;
+  document.getElementById('mEnd').value=m.end;
+  document.getElementById('mPaid').value=m.paid;
+  document.getElementById('mTrainer').value=m.trainerId||'';
+  setActive('members');
+}
+function deleteMember(id){
+  DB.write('members', DB.read('members',[]).filter(m=>m.id!==id));
+  renderMembers(); renderDashboard(); fillMemberSelects();
+}
+function renderMembers(){
+  const q=document.getElementById('memberSearch').value.toLowerCase();
+  const showExpired=document.getElementById('showExpired').checked;
+  const tbody=document.getElementById('memberTable'); tbody.innerHTML='';
+  const today=new Date().toISOString().slice(0,10);
+  const trainers=DB.read('trainers',[]);
+  DB.read('members',[]).filter(m=>m.name.toLowerCase().includes(q)).forEach(m=>{
+    const expired = m.end < today;
+    if(!showExpired && expired) return;
+    const plan=planById(m.planId);
+    const trainer=trainerById(m.trainerId||'');
+    const tr=document.createElement('tr');
+    const payBadge = m.paid==='paid' ? '<span class="badge bg-success">Paid</span>' : '<span class="badge bg-danger">Unpaid</span>';
+    tr.innerHTML=`<td><div class="d-flex align-items-center gap-2">
+                    <img class="avatar border" src="${m.photo||''}"><div>
+                      <div class="fw-semibold">${m.name}</div>
+                      <small class="text-secondary">${expired?'<span class="text-danger">Expired</span>':'Active'}</small>
+                    </div></div></td>
+                  <td>${plan?.name||'-'}</td>
+                  <td><div class="small">${m.start} → ${m.end}</div></td>
+                  <td>${payBadge}</td>
+                  <td>${trainer?trainer.name:'—'}</td>
+                  <td>
+                    <div class="btn-group">
+                      <button class="btn btn-sm btn-outline-primary" onclick="editMember('${m.id}')"><i class="bi bi-pencil"></i></button>
+                      <button class="btn btn-sm btn-outline-danger" onclick="deleteMember('${m.id}')"><i class="bi bi-trash"></i></button>
+                    </div>
+                  </td>`;
+    tbody.appendChild(tr);
+  });
+  // Attendance list refresh (right card)
+  renderAttendanceList();
+}
+
+/* Attendance Quick */
+function markAttendance(){
+  const name=document.getElementById('attnName').value.trim();
+  if(!name) return;
+  const m=DB.read('members',[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(!m){ toast('Member not found'); return; }
+  const att=DB.read('attendance',[]);
+  att.unshift({id:DB.uid(), memberId:m.id, name:m.name, time:new Date().toLocaleString()});
+  DB.write('attendance',att.slice(0,20));
+  document.getElementById('attnName').value='';
+  renderAttendanceList(); toast('Checked in: '+m.name);
+}
+function renderAttendanceList(){
+  const ul=document.getElementById('attnList'); ul.innerHTML='';
+  DB.read('attendance',[]).forEach(a=>{
+    const li=document.createElement('li'); li.className='list-group-item d-flex justify-content-between';
+    li.innerHTML=`<span><i class="bi bi-person-check me-2"></i>${a.name}</span><small class="text-secondary">${a.time}</small>`;
+    ul.appendChild(li);
+  });
+}
+
+/* -------------------- Trainers -------------------- */
+async function saveTrainer(e){
+  e.preventDefault();
+  const id=document.getElementById('tId').value || DB.uid();
+  let photo=''; const file=document.getElementById('tPhoto').files[0]; if(file) photo=await toDataURL(file);
+  const obj={ id, name:document.getElementById('tName').value.trim(), spec:document.getElementById('tSpec').value.trim(), photo };
+  const list=DB.read('trainers',[]);
+  const idx=list.findIndex(x=>x.id===id);
+  if(idx>-1) list[idx]=obj; else list.push(obj);
+  DB.write('trainers',list);
+  document.getElementById('trainerForm').reset();
+  renderTrainers(); fillTrainerSelects(); toast('Trainer saved');
+}
+function renderTrainers(){
+  const tbody=document.getElementById('trainerTable'); tbody.innerHTML='';
+  DB.read('trainers',[]).forEach(t=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><div class="d-flex align-items-center gap-2">
+                    <img class="avatar border" src="${t.photo||''}"><div class="fw-semibold">${t.name}</div></div></td>
+                  <td>${t.spec}</td>
+                  <td><button class="btn btn-sm btn-outline-danger" onclick="deleteTrainer('${t.id}')"><i class="bi bi-trash"></i></button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('statTrainers').textContent=DB.read('trainers',[]).length;
+}
+function deleteTrainer(id){
+  DB.write('trainers', DB.read('trainers',[]).filter(t=>t.id!==id));
+  renderTrainers(); fillTrainerSelects(); renderMembers(); renderDashboard();
+}
+function addSchedule(e){
+  e.preventDefault();
+  const trainerId=document.getElementById('schedTrainer').value;
+  const date=document.getElementById('schedDate').value;
+  const time=document.getElementById('schedTime').value;
+  const note=document.getElementById('schedNote').value.trim();
+  if(!trainerId || !date || !time) return;
+  const sched=DB.read('sched',[]);
+  sched.push({id:DB.uid(), trainerId, date, time, note});
+  DB.write('sched',sched);
+  renderSchedule(); toast('Slot added');
+}
+function renderSchedule(){
+  const list=document.getElementById('schedList'); list.innerHTML='';
+  const sched=DB.read('sched',[]).sort((a,b)=> a.date+a.time > b.date+b.time ? 1 : -1);
+  sched.forEach(s=>{
+    const tr=document.createElement('li'); tr.className='list-group-item d-flex justify-content-between';
+    const t=trainerById(s.trainerId); tr.innerHTML=`<span><i class="bi bi-calendar-event me-2"></i>${t?.name||'-'} — ${s.date} ${s.time} ${s.note?('· '+s.note):''}</span>
+      <button class="btn btn-sm btn-outline-danger" onclick="deleteSchedule('${s.id}')"><i class="bi bi-x"></i></button>`;
+    list.appendChild(tr);
+  });
+}
+function deleteSchedule(id){
+  DB.write('sched', DB.read('sched',[]).filter(s=>s.id!==id)); renderSchedule();
+}
+
+/* Files (Workout/Diet) */
+async function uploadPlan(e){
+  e.preventDefault();
+  const type=document.getElementById('planType').value;
+  const memberId=document.getElementById('planMember').value;
+  const file=document.getElementById('planFile').files[0];
+  if(!memberId || !file){ toast('Select member & file'); return; }
+  const data=await toDataURL(file);
+  const files=DB.read('files',[]);
+  files.push({id:DB.uid(), type, memberId, name:file.name, data});
+  DB.write('files',files);
+  document.getElementById('plansUploadForm').reset();
+  renderFiles(); toast('Uploaded');
+}
+function renderFiles(){
+  const tbody=document.getElementById('planFilesTable'); tbody.innerHTML='';
+  DB.read('files',[]).forEach(f=>{
+    const m=memberById(f.memberId);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${f.type}</td><td>${m?.name||'-'}</td>
+      <td><a href="${f.data}" download="${f.name}">${f.name}</a></td>
+      <td><button class="btn btn-sm btn-outline-danger" onclick="deleteFile('${f.id}')"><i class="bi bi-trash"></i></button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+function deleteFile(id){ DB.write('files', DB.read('files',[]).filter(x=>x.id!==id)); renderFiles(); }
+
+/* -------------------- Communication -------------------- */
+function sendSMS(e){
+  e.preventDefault();
+  const audience=document.getElementById('smsAudience').value;
+  const text=document.getElementById('smsText').value.trim();
+  if(!text) return;
+  pushNotif(`Bulk SMS to ${audience}: "${text}"`);
+  document.getElementById('smsForm').reset();
+  toast('SMS queued (mock)');
+}
+function sendEmail(e){
+  e.preventDefault();
+  const subject=document.getElementById('emailSubject').value.trim();
+  const body=document.getElementById('emailBody').value.trim();
+  if(!subject || !body) return;
+  pushNotif(`Email: ${subject}`);
+  document.getElementById('emailForm').reset();
+  toast('Email queued (mock)');
+}
+function pushNotif(text){
+  const notifs=DB.read('notifs',[]);
+  notifs.unshift({id:DB.uid(), text, time:new Date().toLocaleString()});
+  DB.write('notifs',notifs.slice(0,50));
+  renderNotifs();
+  updateNotifDot();
+}
+function pushDemoNotification(){ pushNotif('Renewal reminder sent to expiring members'); }
+function renderNotifs(){
+  const ul=document.getElementById('notifList'); ul.innerHTML='';
+  DB.read('notifs',[]).forEach(n=>{
+    const li=document.createElement('li'); li.className='list-group-item d-flex justify-content-between';
+    li.innerHTML=`<span><i class="bi bi-bell me-2"></i>${n.text}</span><small class="text-secondary">${n.time}</small>`;
+    ul.appendChild(li);
+  });
+}
+function updateNotifDot(){
+  document.getElementById('notifDot').textContent = DB.read('notifs',[]).length;
+}
+
+/* -------------------- Charts & Dashboard -------------------- */
+let incomeChart, statusChart;
+function renderDashboard(){
+  // Stats
+  const members=DB.read('members',[]);
+  const active=members.filter(m=>m.end>=new Date().toISOString().slice(0,10)).length;
+  const expired=members.length - active;
+  document.getElementById('statTotalMembers').textContent=members.length;
+  document.getElementById('statActive').textContent=active;
+  document.getElementById('statExpired').textContent=expired;
+
+  // Income chart (demo randomization)
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const data=months.map((_,i)=>Math.round(4000+Math.random()*8000));
+  const ctx=document.getElementById('incomeChart');
+  if(incomeChart) incomeChart.destroy();
+  incomeChart=new Chart(ctx,{type:'bar',data:{labels:months,datasets:[{label:'Income (₹)',data}]}});
+  // Status pie
+  const sctx=document.getElementById('statusChart');
+  if(statusChart) statusChart.destroy();
+  statusChart=new Chart(sctx,{type:'pie',data:{labels:['Active','Expired'],datasets:[{data:[active,expired]}]}});
+
+  // Renewals
+  const tb=document.getElementById('renewTable'); tb.innerHTML='';
+  const today=new Date(); const in30=new Date(today.getTime()+30*86400000);
+  let count=0;
+  members.forEach(m=>{
+    const end=new Date(m.end);
+    if(end>=today && end<=in30){
+      count++;
+      const days=Math.ceil((end - today)/86400000);
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${m.name}</td><td>${planById(m.planId)?.name||'-'}</td><td>${m.end}</td><td>${days}</td>
+                    <td>${m.paid==='paid'?'<span class="badge bg-success">Paid</span>':'<span class="badge bg-danger">Unpaid</span>'}</td>`;
+      tb.appendChild(tr);
+    }
+  });
+  document.getElementById('renewCount').textContent=count;
+}
+
+/* -------------------- Select Fillers -------------------- */
+function fillTrainerSelects(){
+  const trainers=DB.read('trainers',[]);
+  const mSel=document.getElementById('mTrainer'); mSel.innerHTML='<option value="">—</option>';
+  trainers.forEach(t=>{ const opt=document.createElement('option'); opt.value=t.id; opt.textContent=t.name; mSel.appendChild(opt); });
+  const sSel=document.getElementById('schedTrainer'); sSel.innerHTML=mSel.innerHTML;
+}
+function fillMemberSelects(){
+  const members=DB.read('members',[]);
+  const payMember=document.getElementById('payMember'); payMember.innerHTML='';
+  const planMember=document.getElementById('planMember'); planMember.innerHTML='';
+  members.forEach(m=>{
+    const opt=document.createElement('option'); opt.value=m.id; opt.textContent=m.name; payMember.appendChild(opt);
+    const opt2=document.createElement('option'); opt2.value=m.id; opt2.textContent=m.name; planMember.appendChild(opt2);
+  });
+}
+
+/* -------------------- Payments renderers -------------------- */
+function renderAllPaymentsAndPlans(){ renderPlans(); renderPayments(); }
+
+/* -------------------- QR Demo -------------------- */
+function qrDemoCheckIn(){
+  const name=document.getElementById('qrManual').value.trim();
+  if(!name) return;
+  const m=DB.read('members',[]).find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(!m){ toast('Member not found'); return; }
+  const att=DB.read('attendance',[]); att.unshift({id:DB.uid(),memberId:m.id,name:m.name,time:new Date().toLocaleString()});
+  DB.write('attendance',att.slice(0,20));
+  renderAttendanceList();
+  toast('QR Check-in: '+m.name);
+}
+
+/* -------------------- Notifications & Toasts -------------------- */
+function toast(msg){
+  const t=document.createElement('div');
+  t.className='position-fixed bottom-0 end-0 p-3';
+  t.style.zIndex=1080;
+  t.innerHTML=`<div class="toast align-items-center text-bg-dark border-0 show">
+    <div class="d-flex">
+      <div class="toast-body">${msg}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button>
+    </div>
+  </div>`;
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.remove(); }, 2500);
+}
+
+/* -------------------- Init -------------------- */
+function initApp(){
+  // Bind forms
+  document.getElementById('gymForm').addEventListener('submit', saveGymProfile);
+  document.getElementById('planForm').addEventListener('submit', savePlan);
+  document.getElementById('paymentForm').addEventListener('submit', recordPayment);
+  document.getElementById('memberForm').addEventListener('submit', saveMember);
+  document.getElementById('trainerForm').addEventListener('submit', saveTrainer);
+
+  // Initial renders
+  renderGymProfile();
+  renderTrainers();
+  renderPlans();
+  renderPayments();
+  fillPlansSelects();
+  fillTrainerSelects();
+  renderMembers();
+  renderSchedule();
+  renderFiles();
+  renderNotifs();
+  updateNotifDot();
+  renderDashboard();
+  cloneNavToMobile();
+}
+</script>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+
